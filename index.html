@@ -1,0 +1,51 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P2P Академия</title><script src="https://telegram.org/js/telegram-web-app.js"></script><script src="content.js"></script>
+<style>
+:root{--bg:#0b1020;--card:#151c33;--text:#eef1fb;--mut:#98a2c4;--a:#6c7bff;--b:#22d3a6;--bad:#ff6b7d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#1b2350,var(--bg) 60%) fixed;color:var(--text);font:16px/1.55 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:18px 16px 96px}h1{margin:4px 0;font-size:26px}h2{font-size:18px;margin:18px 0 6px}
+.mut{color:var(--mut)}.card{display:block;width:100%;text-align:left;background:var(--card);color:var(--text);border:1px solid #ffffff14;border-radius:18px;padding:14px;margin:10px 0;font:inherit}
+button{cursor:pointer}button:disabled{cursor:default;opacity:.75}.bar{height:8px;background:#ffffff18;border-radius:9px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--a),var(--b))}
+.main{background:linear-gradient(90deg,var(--a),#4f9cf9);text-align:center;font-weight:700}.ok{border-color:var(--b);background:#22d3a626}.no{border-color:var(--bad);background:#ff6b7d26}
+input{width:100%;padding:11px;border-radius:12px;border:1px solid #ffffff22;background:#0e1428;color:var(--text);font:inherit}label{display:block;margin-top:10px;color:var(--mut)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0e1428ee;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}nav button{flex:1;background:none;border:0;color:var(--text);font:inherit;padding:8px}
+.big{font-size:28px;font-weight:800;color:var(--b)}ul{padding-left:20px;margin:6px 0}
+</style></head><body><main id="app"></main>
+<nav><button onclick="home()">📚 Уроки</button><button onclick="calc()">🧮 Спред</button><button onclick="tri()">🔺 Треугольник</button></nav>
+<script>
+const C=window.COURSE,app=document.getElementById('app'),tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand()}
+let S={};try{S=JSON.parse(localStorage.getItem('p2p')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('p2p',JSON.stringify(S))}catch(e){}};
+const closed=i=>C.lessons[i].practice&&Date.now()>=new Date(C.deadline+'T00:00:00+03:00');
+const passed=i=>(S['l'+i]||0)>=Math.ceil(C.lessons[i].quiz.length*2/3);
+function show(h){app.innerHTML=h;scrollTo(0,0)}
+function home(){
+ if(!S.adult){show('<h1>P2P Академия</h1><p>Курс только для тех, кому есть 18. Доход не гарантирован, деньги можно потерять.</p><button class="card main" onclick="S.adult=1;save();home()">Мне есть 18, понимаю риски</button>');return}
+ const n=C.lessons.filter((_,i)=>passed(i)).length;
+ show('<h1>P2P Академия</h1><div class="mut">Пройдено '+n+' из '+C.lessons.length+'</div><div class="bar"><i style="width:'+100*n/C.lessons.length+'%"></i></div>'+
+ C.lessons.map((l,i)=>'<button class="card" '+(closed(i)?'disabled':'onclick="lesson('+i+')"')+'>'+l.icon+' <b>'+(i+1)+'. '+l.title+'</b> '+(closed(i)?'🔒':passed(i)?'✅':'')+'</button>').join(''))}
+function body(lines){let h='',u=false;for(const s of lines){const b=s.startsWith('• ');if(b&&!u){h+='<ul>';u=true}if(!b&&u){h+='</ul>';u=false}
+ h+=b?'<li>'+s.slice(2)+'</li>':s.startsWith('## ')?'<h2>'+s.slice(3)+'</h2>':'<p>'+s+'</p>'}return h+(u?'</ul>':'')}
+function lesson(i){const l=C.lessons[i];show('<h1>'+l.icon+' '+l.title+'</h1>'+body(l.body)+'<button class="card main" onclick="quiz('+i+',0,0)">Пройти тест</button>')}
+function quiz(i,k,score){const l=C.lessons[i],q=l.quiz[k];
+ if(!q){S['l'+i]=Math.max(score,S['l'+i]||0);save();const ok=score>=Math.ceil(l.quiz.length*2/3);
+  show('<h1>'+(ok?'Тест сдан 🎉':'Повторите урок')+'</h1><p class="big">'+score+' из '+l.quiz.length+'</p><button class="card main" onclick="'+(ok?'home()':'lesson('+i+')')+'">Дальше</button>');return}
+ show('<div class="mut">Вопрос '+(k+1)+' из '+l.quiz.length+'</div><h2>'+q.q+'</h2>'+q.options.map((o,j)=>'<button class="card opt" data-j="'+j+'">'+o+'</button>').join('')+'<div id="why"></div>');
+ app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const j=+b.dataset.j,good=j===q.correct;
+  app.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(+x.dataset.j===q.correct)x.classList.add('ok')});if(!good)b.classList.add('no');
+  document.getElementById('why').innerHTML='<p>'+(good?'Верно. ':'Неверно. ')+q.why+'</p><button class="card main" id="nx">Далее</button>';
+  document.getElementById('nx').onclick=()=>quiz(i,k+1,score+good)})}
+const F=[['cap','Капитал, $',1000],['buy','Цена покупки',90],['sell','Цена продажи',91],['fee','Все комиссии за круг, %',0.3],['n','Кругов в день',1],['d','Дней в месяце',20]];
+function calc(){show('<h1>Калькулятор связки</h1>'+F.map(f=>'<label>'+f[1]+'<input inputmode="decimal" id="'+f[0]+'" value="'+f[2]+'"></label>').join('')+'<div class="card" id="res"></div><p class="mut">Расчёт при условии, что каждый круг удачный. Налог считайте отдельно.</p>');
+ app.querySelectorAll('input').forEach(x=>x.oninput=run);run()}
+function run(){const v=id=>parseFloat(document.getElementById(id).value.replace(',','.'));const [cap,buy,sell,fee,n,d]=F.map(f=>v(f[0]));
+ const net=(sell/buy-1)*100-fee,m=cap*net/100*n*d;
+ document.getElementById('res').innerHTML=isFinite(m)?'Чистый спред: <b>'+net.toFixed(2)+'%</b><div class="big">'+m.toFixed(0)+' $ / мес</div>Оборот покупок: '+(cap*n*d).toFixed(0)+' $':'Заполните все поля'}
+const T=[['s','Сумма, USDT',1000],['p1','Ask BTC/USDT',60000],['p2','Ask ETH/BTC',0.05],['p3','Bid ETH/USDT',3012],['f','Комиссия за одну сделку, %',0.1]];
+function tri(){show('<h1>Треугольник</h1><p class="mut">USDT → BTC → ETH → USDT. Цены условные, впишите свои.</p>'+T.map(f=>'<label>'+f[1]+'<input inputmode="decimal" id="'+f[0]+'" value="'+f[2]+'"></label>').join('')+'<div class="card" id="res"></div>');
+ app.querySelectorAll('input').forEach(x=>x.oninput=runTri);runTri()}
+function runTri(){const [s,p1,p2,p3,f]=T.map(t=>parseFloat(document.getElementById(t[0]).value.replace(',','.')));
+ const out=s/p1/p2*p3*Math.pow(1-f/100,3),d=out-s;
+ document.getElementById('res').innerHTML=isFinite(d)?'Вернётся: <b>'+out.toFixed(2)+' USDT</b><div class="big" style="color:var('+(d>0?'--b':'--bad')+')">'+(d>0?'+':'')+d.toFixed(2)+' USDT</div>Без учёта объёма стакана':'Заполните все поля'}
+home();
+</script></body></html>
